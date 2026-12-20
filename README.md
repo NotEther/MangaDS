@@ -4,7 +4,7 @@ A CBZ manga reader for the **Nintendo 3DS family** with custom firmware. Made fo
 
 MangaDS reads `.cbz` files straight from the SD card, uses both screens as one tall page, and turns into a small book when you hold the console sideways.
 
-> **Early release.** It runs on a New 3DS XL. Older models have not been tested on real hardware yet, so reports are welcome. Keep a backup of your books.
+> **Early release.** This is a small pet project and my first software for the 3DS. It has only been tested on my own New 3DS XL, so I'm looking forward to your feedback: [open an issue](https://github.com/NotEther/MangaDS/issues) and say which console you have. Keep a backup of your books.
 
 ## Install
 
@@ -146,6 +146,10 @@ docker run --rm -v "$PWD:/work" -w /work mangads-build bash tests/run.sh samples
 | `source` | Background loading, saved data, sound and the 3DS entry point |
 | `tests` | PC tests |
 | `tools` | Build image, packaging, and font and artwork scripts |
+
+## Use of AI
+
+AI was used to assist in the development of this program. Every change made by AI was manually checked and moderated by me.
 
 ## Licence
 
