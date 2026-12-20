@@ -1,0 +1,90 @@
+# MangaDS
+
+A CBZ manga reader for the **New Nintendo 3DS / New 3DS XL** with custom firmware.
+
+MangaDS reads `.cbz` files straight from the SD card, uses both screens as one tall page, and turns into a small book when you hold the console sideways.
+
+> **Early release.** It passes its tests on PC but has not been confirmed on a real console yet. Keep a backup of your books.
+
+## Install
+
+You need a New 3DS model with custom firmware and [FBI](https://www.gamebrew.org/wiki/FBI_3DS). Older 3DS and 2DS models are not supported.
+
+**With a QR code:** open FBI, choose **Remote Install > Scan QR Code**, and scan this:
+
+<img src="qr.png" width="260" alt="QR code linking to MangaDS.cia">
+
+**By hand:** download [MangaDS.cia](https://github.com/NotEther/MangaDS/releases/latest/download/MangaDS.cia), copy it to the SD card and install it with FBI.
+
+To update, install the new version over the old one. Your books and reading progress stay in place.
+
+## Add manga
+
+Put your books in the `manga` folder on the SD card. MangaDS creates it on first launch.
+
+```
+/manga/
+    Some Series/
+        Volume 01.cbz
+        Volume 02.cbz
+    Some One-Shot.cbz
+```
+
+Pages can be JPEG, PNG or WebP. CBR, PDF, EPUB and DRM-protected books are not supported. No manga is included.
+
+## Views
+
+| View | What it does |
+|---|---|
+| **Big page** | One page across both screens |
+| **Book** | Console held sideways, one page per screen |
+| **Panels** | One panel at a time on top, with the whole page below |
+
+## Controls
+
+| Button | While reading |
+|---|---|
+| D-pad left / right | Turn the page, or move between panels |
+| D-pad up / down | Move the page |
+| Circle Pad, stylus | Move the page in any direction |
+| A | Next page or panel |
+| L / R | Previous / next page |
+| X | Change zoom |
+| Y | Switch view |
+| SELECT | Book view: shift page pairing. Other views: page details |
+| START | Menu |
+| B | Back to the library |
+
+In the library, **A** opens, **X** shows options, **Y** marks books, **SELECT** creates a folder and **START** opens settings. Everything there also works by touch.
+
+## Features
+
+- Library with covers, folders and reading progress
+- Right-to-left or left-to-right reading
+- Dark and light themes
+- Menu music and sound effects with separate volumes
+- **Make smaller:** shrinks books on the console to save space, with six levels and custom settings
+
+Example sizes for one 62 MB, 280-page volume:
+
+| Level | Size |
+|---|---|
+| No quality loss | no gain on this volume |
+| Sharp | 53 MB |
+| Good | 38 MB |
+| Balanced | 28 MB |
+| Small | 20 MB |
+| Tiny | 12 MB |
+
+Originals are kept unless you choose to replace them.
+
+## Troubleshooting
+
+- **No sound:** the console needs `/3ds/dspfirm.cdc`. It can be dumped with [DSP1](https://github.com/zoogie/DSP1).
+- **A book does not open:** check that it is a real `.cbz` (ZIP) file, not a renamed `.cbr`.
+
+## Credits
+
+Built with devkitARM, libctru, libjpeg-turbo, libpng, zlib and libwebp. Fonts: Reggae One, PT Serif and PT Sans Narrow. Their licences are in [THIRD-PARTY.txt](THIRD-PARTY.txt).
+
+MangaDS is an unofficial homebrew project and is not affiliated with Nintendo.
