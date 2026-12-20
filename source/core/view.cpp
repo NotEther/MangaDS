@@ -29,17 +29,19 @@ void drawPlace(uint8_t* fb, bool top, bool wide, const Place& p) {
 
 void drawCamera(uint8_t* fb, bool wide, const Bitmap& b, float cx, float cy, float scale) {
     const int columns = wide ? kTopW * 2 : kTopW;
-    if (b.rgb.empty() || b.order != Order::Upright || scale <= 0) {
+    if (b.rgb.empty() || b.order == Order::Rgb || scale <= 0) {
         memset(fb, 0, (size_t)columns * kScreenH * 3);
         return;
     }
     // Positions carry 16 bits of fraction, blending uses 8. Everything that depends only on the
     // row is worked out once, outside the pixel loop.
-    const float pitch = 1 / scale;
+    const bool up = b.order == Order::Upright;
+    const int lines = b.lines(), length = b.length();
+    const float pitch = 1 / scale, line = up ? cx : cy, across = up ? b.h - cy : cx;
     const int stepX = (int)(pitch * 65536 / (wide ? 2 : 1)), stepV = (int)(pitch * 65536);
-    int64_t x = (int64_t)((cx - 200 * pitch) * 65536) + stepX / 2 - 32768;
-    int64_t v = (int64_t)((b.h - cy - 120 * pitch) * 65536) + stepV / 2 - 32768;
-    const int64_t xEnd = ((int64_t)b.w - 1) << 16, vEnd = ((int64_t)b.h - 1) << 16;
+    int64_t x = (int64_t)((line - 200 * pitch) * 65536) + stepX / 2 - 32768;
+    int64_t v = (int64_t)((across - 120 * pitch) * 65536) + stepV / 2 - 32768;
+    const int64_t xEnd = ((int64_t)lines - 1) << 16, vEnd = ((int64_t)length - 1) << 16;
     struct Row {
         int offset, next, f;
     } rows[kScreenH];
@@ -48,7 +50,7 @@ void drawCamera(uint8_t* fb, bool wide, const Bitmap& b, float cx, float cy, flo
         if (v < -32768) { i0 = i1 = i + 1; continue; }
         if (v > vEnd + 32768) break;
         int vv = (int)std::min(std::max<int64_t>(v, 0), vEnd), at = vv >> 16;
-        rows[i] = {at * 3, at + 1 < b.h ? 3 : 0, vv >> 8 & 255};
+        rows[i] = {at * 3, at + 1 < length ? 3 : 0, vv >> 8 & 255};
         i1 = i + 1;
     }
     for (int l = 0; l < columns; l++, x += stepX, fb += kScreenH * 3) {
@@ -61,8 +63,8 @@ void drawCamera(uint8_t* fb, bool wide, const Bitmap& b, float cx, float cy, flo
         const int64_t xx = std::min(std::max<int64_t>(x, 0), xEnd);
         const int col = (int)(xx >> 16);
         const uint32_t fx = (uint32_t)(xx >> 8 & 255);
-        const uint8_t* a = &b.rgb[(size_t)col * b.h * 3];
-        const ptrdiff_t side = col + 1 < b.w ? (ptrdiff_t)b.h * 3 : 0;
+        const uint8_t* a = &b.rgb[(size_t)col * length * 3];
+        const ptrdiff_t side = col + 1 < lines ? (ptrdiff_t)length * 3 : 0;
         uint8_t* d = fb + i0 * 3;
         for (int i = i0; i < i1; i++, d += 3) {
             const Row r = rows[i];

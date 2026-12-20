@@ -1,5 +1,6 @@
 #pragma once
 // Decoded pages of the open book, prepared ahead of time by the background thread.
+#include "core/bubbles.h"
 #include "core/cbz.h"
 #include "core/image.h"
 #include "core/panels.h"
@@ -9,7 +10,7 @@
 struct PageKey {
     int page;
     Target target;
-    char panels;  // 'l' or 'r' to also find panels in that reading direction, else 0
+    char panels;  // 'l' or 'r' to also find panels in that reading direction, 'b' for bubbles, else 0
     bool operator<(const PageKey& o) const;
 };
 
@@ -19,6 +20,7 @@ struct PageImage {
     ImageInfo info;
     std::vector<Box> panels;
     Bitmap small;  // panel view: the whole page for the bottom screen
+    mutable Bubbles bubbles;  // the lens; main thread only once the page is ready
     int readMs = 0, decodeMs = 0, kb = 0;
 };
 

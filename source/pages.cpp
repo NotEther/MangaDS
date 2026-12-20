@@ -121,7 +121,9 @@ bool Pages::work() {
     t = plat::nowMs();
     if (ok) ok = decodeImage(data, k.target, p->image, p->info, p->err);
     if (!ok && p->err.empty()) p->err = "Cannot show this page";
-    if (ok && k.panels) {
+    if (ok && k.panels == 'b') {
+        p->bubbles.load(p->image);
+    } else if (ok && k.panels) {
         p->panels = findPanels(p->image, k.panels == 'l');
         int w, h;
         targetSize({Target::Fit, kBottomW, kScreenH}, p->info.srcW, p->info.srcH, w, h);

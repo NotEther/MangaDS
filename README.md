@@ -45,6 +45,14 @@ Pages can be JPEG, PNG or WebP. CBR, PDF, EPUB and DRM-protected books are not s
 | **Book** | Console held sideways, one page per screen |
 | **Panels** | One panel at a time on top, with the whole page below |
 
+## Bubble lens
+
+Text too small? **Hold the stylus on a speech bubble** and it appears enlarged on the top screen. Slide to another bubble to switch, and let go to return to the page.
+
+- Works in every view. In panel view the whole page is on the touch screen, so every bubble is within reach.
+- Where no bubble outline is found, it works as a plain magnifier.
+- If a bubble is too tall for the screen, the view follows the stylus.
+
 ## Modes
 
 MangaDS detects the console and picks a mode by itself. To change it, open **Settings > Mode** and choose Auto, Standard or Performance.
@@ -64,19 +72,21 @@ The original 2DS cannot show 800 px in either mode.
 |---|---|
 | D-pad left / right | Turn the page, or move between panels |
 | D-pad up / down | Move the page |
-| Circle Pad, stylus | Move the page in any direction |
+| Circle Pad, stylus drag | Move the page in any direction |
+| Stylus hold | Enlarge the bubble under it |
 | A | Next page or panel |
 | L / R | Previous / next page |
 | X | Change zoom |
 | Y | Switch view |
-| SELECT | Book view: shift page pairing. Other views: page details |
-| START | Menu |
+| SELECT | Big page: centre the page horizontally. Panels: switch between the page centre and the panel. Book: shift page pairing |
+| START | Menu, with page details and settings |
 | B | Back to the library |
 
 In the library, **A** opens, **X** shows options, **Y** marks books, **SELECT** creates a folder and **START** opens settings. Everything there also works by touch.
 
 ## Features
 
+- Bubble lens: enlarges the speech bubble under the stylus
 - Library with covers, folders and reading progress
 - Right-to-left or left-to-right reading
 - Dark and light themes

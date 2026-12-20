@@ -67,6 +67,12 @@ private:
     bool tapPanel(int x, int y);
     int animate();
     void aimCamera(bool jump);
+    void centre();
+    PageKey lensKey(int page) const;
+    bool spot(int tx, int ty, int& page, Place& at) const;
+    void aimLens(bool jump);
+    int holdLens(const Input& in);
+    Rect centreButton(int right) const { return {right + 6, 172, 314 - right, 44}; }
     void addPlaces(std::vector<Place>& out, const Shot& s, float u, float v) const;
     void drawProblem(Canvas& c, const std::string& err);
     void drawPanels(Canvas& top, Canvas& bottom);
@@ -85,6 +91,13 @@ private:
     std::vector<Stop> stops_;
     int stopsPage_ = -1;
     float camX_ = 0, camY_ = 0, camScale_ = 1, toX_ = 0, toY_ = 0, toScale_ = 1;
+    // Lens: the page under the stylus, enlarged on the top screen.
+    int lensPage_ = -1, lensX_ = 0, lensY_ = 0;
+    bool lens_ = false, lensReady_ = false;
+    Place lensAt_ = {};
+    Box lensBox_ = {};  // empty when no bubble was found
+    float eyeX_ = 0, eyeY_ = 0, eyeScale_ = 1, eyeToX_ = 0, eyeToY_ = 0, eyeToScale_ = 1;
+    double touchedAt_ = 0;
     bool touching_ = false, dragged_ = false;
     int startX_ = 0, startY_ = 0, lastX_ = 0, lastY_ = 0;
 };
@@ -103,10 +116,10 @@ Reader::Reader(App& app, const std::string& path, uint64_t key) : Screen(app), k
     seenWide_ = app.wideTop();
     seenFast_ = app.performance();
     go(now_, 0);
-    if (!app.settings.hinted) {
-        app.settings.hinted = true;
+    if (app.settings.hinted < 2) {  // one tip each time a book is opened
+        app.toast(app.settings.hinted++ ? "Hold the stylus on a bubble to enlarge it"
+                                        : "Y  view     X  zoom     START  menu", App::kQuiet);
         app.settings.save();
-        app.toast("Y  view     X  zoom     START  menu", App::kQuiet);
     }
 }
 
@@ -202,6 +215,7 @@ bool Reader::next(const Shot& from, int dir, Shot& to) const {
 // This page first, then the next one, then the one before.
 void Reader::request() {
     std::vector<PageKey> all = keys(now_), keep;
+    if (lensPage_ >= 0) all.push_back(lensKey(lensPage_));
     Shot s;
     if (now_.view == kBook && spreads_.empty()) pages_->measure();
     for (int dir : {1, -1})
@@ -248,6 +262,8 @@ void Reader::go(Shot to, int dir) {
     slide_ = 0;
     waiting_ = true;
     slow_ = false;
+    lens_ = false;
+    lensPage_ = -1;
     since_ = plat::nowMs();
     corner(now_);
     arrive();
@@ -406,6 +422,119 @@ bool Reader::tapPanel(int x, int y) {
     return false;
 }
 
+// Puts the page in the middle sideways and leaves its height alone. In panel view, pressing
+// again goes back to the panel.
+void Reader::centre() {
+    if (now_.view == kPanels) {
+        const std::vector<Stop>& all = stops(now_);
+        const PageImage* p = pages_->get(keys(now_)[0]);
+        if (all.empty() || !p) return;
+        const Box& b = all[std::min(std::max(now_.stop, 0), (int)all.size() - 1)].area;
+        const float middle = p->image.w / 2.f;
+        now_.u = fabsf(toX_ - middle) < 1 ? 0 : middle - (b.x + b.w / 2.f);
+        aimCamera(false);
+    } else {
+        now_.u = 0;
+        clampMove(now_);
+    }
+    app.sound.play(Sfx::Toggle);
+}
+
+// ---- Lens
+PageKey Reader::lensKey(int page) const {
+    return {page, {Target::MaxWidth, app.performance() || plat::console().smallMemory ? 800 : 1200, 0,
+                   now_.view == kBook ? Order::Sideways : Order::Upright, 1}, 'b'};
+}
+
+// Which page lies under a point of the bottom screen, and where that page is drawn.
+bool Reader::spot(int tx, int ty, int& page, Place& at) const {
+    const int u = tx + (kTopW - kBottomW) / 2, v = kScreenH - 1 - ty;
+    auto hit = [&](const Place& p) { return u >= p.u && u < p.u + p.du && v >= p.v && v < p.v + p.dv; };
+    for (auto& k : keys(now_)) {
+        const PageImage* p = pages_->get(k);
+        if (!p) p = pages_->similar(k);
+        if (!p || !p->err.empty()) continue;
+        if (now_.view == kPanels) {
+            const int w = p->small.w, h = p->small.h;
+            at = {&p->small, (kTopW - w) / 2, kScreenH - (kScreenH - h) / 2 - h, w, h};
+            page = k.page;
+            return hit(at);
+        }
+        std::vector<Place> all;
+        addPlaces(all, now_, 0, 0);
+        for (auto& q : all)
+            if (q.image == &p->image && hit(q)) {
+                at = q;
+                page = k.page;
+                return true;
+            }
+    }
+    return false;
+}
+
+// Points the lens at what the stylus is on. A whole bubble is fitted to the screen if that still
+// enlarges it enough; otherwise the view follows the stylus inside it.
+void Reader::aimLens(bool jump) {
+    const PageImage* p = pages_->get(lensKey(lensPage_));
+    if (!p || !p->err.empty()) return;
+    const bool side = now_.view == kBook;
+    const int w = p->image.w, h = p->image.h, single = w > h ? w / 2 : w;
+    const float u = lensX_ + (kTopW - kBottomW) / 2 + 0.5f, v = kScreenH - lensY_ - 0.5f;
+    const float fu = (u - lensAt_.u) / lensAt_.du, fv = (v - lensAt_.v) / lensAt_.dv;
+    const float x = std::min(std::max(side ? fv : fu, 0.f), 1.f) * w;
+    const float y = std::min(std::max(side ? fu : 1 - fv, 0.f), 1.f) * h;
+    Box& b = lensBox_;
+    if (!b.w || x < b.x || y < b.y || x >= b.x + b.w || y >= b.y + b.h)
+        if (!p->bubbles.find((int)x, (int)y, b)) b = {};
+    const float screenW = side ? kScreenH : kTopW, screenH = side ? kTopW : kScreenH;
+    // In panel view the page is already enlarged, so the lens has to go clearly beyond that.
+    float now = 0;
+    if (const PageImage* panel = now_.view == kPanels ? pages_->get(keys(now_)[0]) : nullptr)
+        now = toScale_ * panel->image.w / w * 1.35f;
+    const float least = std::min(std::max(800.f / single, now), 1600.f / single), most = std::max(1280.f / single, least);
+    const float s = b.w ? std::min(std::max(std::min(screenW / b.w, screenH / b.h), least), most) : least * 1.15f;
+    auto aim = [](float at, int from, int size, float see) {
+        if (size <= see) return from + size / 2.f;
+        return std::min(std::max(at, from + see / 2), from + size - see / 2);
+    };
+    eyeToScale_ = s;
+    eyeToX_ = b.w ? aim(x, b.x, b.w, screenW / s) : aim(x, 0, w, screenW / s);
+    eyeToY_ = b.w ? aim(y, b.y, b.h, screenH / s) : aim(y, 0, h, screenH / s);
+    if (jump || !lensReady_ || app.performance()) {
+        eyeX_ = eyeToX_;
+        eyeY_ = eyeToY_;
+        eyeScale_ = eyeToScale_;
+    }
+    lensReady_ = true;
+}
+
+// The page is fetched as soon as the stylus lands, so it is usually ready once the lens opens.
+int Reader::holdLens(const Input& in) {
+    if (!in.touch) {
+        const bool was = lens_;
+        lens_ = false;
+        return was ? kBoth : kNothing;
+    }
+    if (!lens_) {
+        int page;
+        if (dragged_ || plat::nowMs() - touchedAt_ < 220 || !spot(startX_, startY_, page, lensAt_)) return kNothing;
+        if (page != lensPage_) {
+            lensPage_ = page;
+            request();
+        }
+        lens_ = true;
+        lensReady_ = false;
+        lensBox_ = {};
+        app.sound.play(Sfx::Move);
+    } else if (in.tx == lensX_ && in.ty == lensY_) {
+        return kNothing;
+    }
+    lensX_ = in.tx;
+    lensY_ = in.ty;
+    aimLens(false);
+    return kBoth;
+}
+
 // Circle Pad and stylus, plus the two D-pad directions that don't turn pages.
 int Reader::move(const Input& in) {
     const uint32_t held = in.held & ~in.stick;
@@ -418,8 +547,17 @@ int Reader::move(const Input& in) {
             dragged_ = false;
             startX_ = lastX_ = in.tx;
             startY_ = lastY_ = in.ty;
+            touchedAt_ = plat::nowMs();
+            Place at;
+            int page;
+            if (spot(in.tx, in.ty, page, at) && page != lensPage_) {
+                lensPage_ = page;
+                request();
+            }
         }
-        if (abs(in.tx - startX_) + abs(in.ty - startY_) > 6) dragged_ = true;
+        if (!lens_ && abs(in.tx - startX_) + abs(in.ty - startY_) > 6) dragged_ = true;
+        const int dirty = holdLens(in);
+        if (lens_) return dirty;
         if (dragged_) {  // the page follows the stylus
             mx -= in.tx - lastX_;
             my += in.ty - lastY_;
@@ -428,6 +566,14 @@ int Reader::move(const Input& in) {
         }
     } else if (touching_) {
         touching_ = false;
+        if (lens_) return holdLens(in);
+        if (!dragged_ && now_.view == kPanels && pages_->get(keys(now_)[0])) {
+            const int w = pages_->get(keys(now_)[0])->small.w, right = (kBottomW + w) / 2;
+            if (right <= 260 && centreButton(right).has(startX_, startY_)) {
+                centre();
+                return kBoth;
+            }
+        }
         if (!dragged_ && now_.view == kPanels && tapPanel(startX_, startY_)) return kBoth;
     }
     if (mx == 0 && my == 0) return kNothing;
@@ -451,6 +597,16 @@ int Reader::animate() {
         app.ease(slide_, 0, 0.35f);
         if (fabsf(slide_) < 0.012f) slide_ = 0;
         dirty = kBoth;
+    }
+    if (lens_ && lensReady_) {
+        if (fabsf(eyeToX_ - eyeX_) + fabsf(eyeToY_ - eyeY_) < 0.6f) {
+            if (eyeX_ != eyeToX_ || eyeY_ != eyeToY_) dirty |= kTop;
+            eyeX_ = eyeToX_;
+            eyeY_ = eyeToY_;
+        }
+        if (app.ease(eyeX_, eyeToX_, 0.45f)) dirty |= kTop;
+        if (app.ease(eyeY_, eyeToY_, 0.45f)) dirty |= kTop;
+        if (app.ease(eyeScale_, eyeToScale_, 0.45f)) dirty |= kTop;
     }
     if (now_.view == kPanels) {
         if (fabsf(toX_ - camX_) + fabsf(toY_ - camY_) < 0.6f) {
@@ -485,6 +641,7 @@ int Reader::idle() {
         }
         arrive();
         request();
+        if (lens_ && !lensReady_) aimLens(true);
         if (!waiting_) {
             clampMove(now_);
             dirty = kBoth;
@@ -527,7 +684,7 @@ int Reader::update(const Input& in) {
         app.sound.play(Sfx::Toggle);
         if (down & kY) setView((now_.view + 1) % 3);
         else if (book) shiftPairs();
-        else info_ = !info_;
+        else if (!waiting_) centre();
         return kBoth;
     }
     if (waiting_) return dirty;
@@ -593,6 +750,13 @@ void Reader::drawPanels(Canvas& top, Canvas& c) {
     c.text(titleFont, 8, 28, std::to_string(now_.page + 1), kWhite);
     c.text(bodyFont, x0 + w + 10, 10, "Panel", kGray);
     c.text(titleFont, x0 + w + 10, 28, std::to_string(now_.stop + 1) + "/" + std::to_string(std::max(1, n)), kWhite);
+    const Rect r = centreButton(x0 + w);
+    c.fill(r, app.theme().accent);
+    c.fill({r.x + 2, r.y + 2, r.w - 4, r.h - 4}, kInk);
+    for (int i = 0; i < 2; i++) {
+        const char* line = i ? "SELECT" : "Centre";
+        c.text(bodyFont, r.x + (r.w - textWidth(bodyFont, line)) / 2, r.y + 3 + i * 18, line, i ? kGray : kWhite);
+    }
 }
 
 void Reader::draw(Canvas& top, Canvas& c) {
@@ -623,9 +787,29 @@ void Reader::draw(Canvas& top, Canvas& c) {
         if (c.active()) drawPlaces(c.pixels(), false, false, all);
         if (!problem.empty()) drawProblem(c, problem);
     }
+    if (lens_ && lensReady_) {
+        const PageImage* p = pages_->get(lensKey(lensPage_));
+        if (p && top.active()) drawCamera(top.pixels(), wide(), p->image, eyeX_, eyeY_, eyeScale_);
+        if (p && c.active() && lensBox_.w) {  // outlines the bubble on the bottom screen
+            const Place& a = lensAt_;
+            const Box& b = lensBox_;
+            const bool side = now_.view == kBook;
+            const float ku = (float)a.du / (side ? p->image.h : p->image.w), kv = (float)a.dv / (side ? p->image.w : p->image.h);
+            const int x = a.u - (kTopW - kBottomW) / 2 + (int)((side ? b.y : b.x) * ku), w = (int)((side ? b.h : b.w) * ku);
+            const int h = (int)((side ? b.w : b.h) * kv);
+            const int y = side ? kScreenH - a.v - (int)(b.x * kv) - h : kScreenH - a.v - a.dv + (int)(b.y * kv);
+            const Color k = app.theme().accent;
+            c.fill({x, y, w, 2}, k);
+            c.fill({x, y + h - 2, w, 2}, k);
+            c.fill({x, y, 2, h}, k);
+            c.fill({x + w - 2, y, 2, h}, k);
+        }
+    }
     if (!c.active()) return;
     if (!app.toastText().empty()) {
         pill(c, app.toastText());
+    } else if (lens_ && !lensReady_) {
+        pill(c, "Enlarging");
     } else if (waiting_ && slow_) {
         bool sorting = now_.view == kBook && spreads_.empty();
         pill(c, sorting ? "Pairing the pages" : "Loading page " + std::to_string(now_.page + 1));

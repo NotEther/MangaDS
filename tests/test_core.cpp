@@ -1,4 +1,5 @@
 // PC tests for source/core. Usage: test_core SAMPLE_DIR [PREVIEW_DIR]
+#include "../source/core/bubbles.h"
 #include "../source/core/limits.h"
 #include "../source/core/cbz.h"
 #include "../source/core/image.h"
@@ -20,6 +21,32 @@ static int failed = 0;
 int main(int argc, char** argv) {
     if (argc < 2) return 2;
     std::string dir = argv[1], err;
+    {   // Bubbles: an outline is found from anywhere inside, also with a small break in it.
+        for (Order order : {Order::Upright, Order::Sideways}) {
+            Bitmap b;
+            b.w = 600; b.h = 900; b.order = order;
+            b.rgb.assign(600 * 900 * 3, 255);
+            auto ink = [&](int x, int y) { for (int i = 0; i < 3; i++) b.rgb[b.at(x, y) + i] = 0; };
+            for (int y = 0; y < 900; y++)
+                for (int x = 0; x < 600; x++) {
+                    float ex = (x - 200) / 90.f, ey = (y - 300) / 60.f, r = ex * ex + ey * ey;
+                    if (r > 0.94f && r < 1.06f && !(x > 285 && abs(y - 300) < 2)) ink(x, y);
+                    if (abs(x - 200) < 50 && abs(y - 300) < 20 && x % 12 < 5 && y % 14 < 9) ink(x, y);
+                }
+            Bubbles f;
+            f.load(b);
+            Box o = {};
+            for (int x : {150, 200, 260}) {
+                CHECK(f.find(x, 300, o) || (printf("at %d\n", x), false));
+                CHECK(abs(o.x - 110) < 10 && abs(o.y - 240) < 10 && abs(o.w - 180) < 16 && abs(o.h - 120) < 16);
+            }
+            CHECK(!f.find(450, 700, o) && !f.find(-50, 2000, o));  // empty paper, and off the page
+        }
+        Bubbles none;
+        Box o;
+        none.load(Bitmap());
+        CHECK(!none.find(0, 0, o));
+    }
     {   // On older consoles a page that can't fit is refused with a message, the rest still work.
         Cbz z;
         std::string e;

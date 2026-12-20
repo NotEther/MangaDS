@@ -19,6 +19,6 @@ void drawPlaces(uint8_t* fb, bool top, bool wide, const std::vector<Place>& plac
 // Smaller copy of an image in screen order.
 void shrinkTo(const Bitmap& from, int w, int h, Bitmap& out);
 
-// Smooth, freely scaled view of an Upright page on the top screen. (cx, cy) is the page point
+// Smooth, freely scaled view of an Upright or Sideways page on the top screen. (cx, cy) is the page point
 // shown in the middle, and scale is screen pixels per page pixel.
 void drawCamera(uint8_t* fb, bool wide, const Bitmap& page, float cx, float cy, float scale);

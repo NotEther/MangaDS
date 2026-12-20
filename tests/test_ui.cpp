@@ -137,6 +137,25 @@ static void tap(int x, int y) {
     settle();
 }
 
+// Holds the stylus still until the lens has opened and settled.
+static void hold(int x, int y) {
+    Input in;
+    in.touch = true;
+    in.tx = x;
+    in.ty = y;
+    frame(in);
+    std::this_thread::sleep_for(std::chrono::milliseconds(240));
+    for (int i = 0, quiet = 0; i < 20000 && quiet < 12; i++) {
+        quiet = frame(in) || g_app->worker.loading() ? 0 : quiet + 1;
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+}
+static unsigned topLook() {
+    unsigned h = 1;
+    for (size_t i = 0; i < 400 * 240 * 3; i++) h = h * 31 + g_top[i];
+    return h;
+}
+
 static void shot(const char* name) {
     g_app->draw(g_top.data(), g_bottom.data(), kBoth);
     FILE* f = fopen((g_shots + "/" + name + ".ppm").c_str(), "wb");
@@ -198,6 +217,11 @@ int main(int argc, char** argv) {
         shot("real_panel1");
         press(kA);
         shot("real_panel2");
+        hold(100, 34);
+        shot("real_lens1");
+        hold(170, 32);
+        shot("real_lens2");
+        settle();
         press(kStart);
         shot("real_menu");
         press(kB);
@@ -236,12 +260,24 @@ int main(int argc, char** argv) {
         CHECK(moved != page2);
         stick(1, 0, 10);
         CHECK(look() != moved);
+        press(kSelect);  // centres it again
+        CHECK(look() == page2);
+        stick(-1, 0, 10);
         press(kR);
         press(kRight);
         CHECK(look() == page2);  // a turned page starts centred again
-        press(kSelect);
-        shot("05_reader_info");
-        press(kSelect);
+        unsigned topBefore = topLook();
+        hold(160, 60);  // the lens shows up while the stylus is held, and leaves no trace
+        CHECK(topLook() != topBefore);
+        shot("05_lens_big");
+        unsigned lens = topLook();
+        hold(60, 200);
+        CHECK(topLook() != lens);  // follows to another spot
+        settle();
+        CHECK(look() == page2);
+        hold(2, 2);  // beside or on the page edge: nothing may break
+        settle();
+        CHECK(look() == page2);
         press(kX);  // 1.25
         press(kX);  // 2
         unsigned zoomed = look();
@@ -261,6 +297,11 @@ int main(int argc, char** argv) {
         shot("05e_book_next");
         press(kUp);
         unsigned pair = look();
+        hold(100, 60);
+        CHECK(look() != pair);
+        shot("05e2_lens_book");
+        settle();
+        CHECK(look() == pair);
         press(kSelect);
         shot("05f_book_shifted");
         CHECK(look() != pair);
@@ -282,6 +323,22 @@ int main(int argc, char** argv) {
         press(kR);
         press(kRight);  // back over the page edge, to the last panel of the page before
         shot("05j_panel_last");
+        unsigned stop = look();
+        hold(160, 50);
+        shot("05j2_lens_panel");
+        settle();
+        CHECK(look() == stop);
+        stick(0.6f, 0, 10);
+        unsigned off = look();
+        press(kSelect);
+        unsigned middle = look();
+        CHECK(middle != off);
+        press(kSelect);
+        press(kSelect);
+        CHECK(look() == middle);
+        tap(280, 190);  // the same button on the screen
+        tap(280, 190);
+        CHECK(look() == middle);
         stick(0.6f, 0.6f, 10);
         press(kX);
         press(kX);
@@ -495,6 +552,9 @@ int main(int argc, char** argv) {
         press(kY);
         press(kY);  // panels
         shot("25_old_panel");
+        hold(160, 60);
+        shot("26_old_lens");
+        settle();
         unsigned stop = look();  // also waits until the view's name is gone
         press(kA, false);
         CHECK(frame() == kNothing && look() != stop);  // the camera jumps instead of gliding
