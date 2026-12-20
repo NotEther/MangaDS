@@ -18,7 +18,7 @@ static const Field kFields[] = {
     {"ltr", &Settings::leftToRight, nullptr, 1}, {"wide", &Settings::wide, nullptr, 1},
     {"hinted", &Settings::hinted, nullptr, 1},   {"view", nullptr, &Settings::view, 2},
     {"zoom", nullptr, &Settings::zoom, 2},       {"music", nullptr, &Settings::music, 5},
-    {"sounds", nullptr, &Settings::sounds, 5},
+    {"sounds", nullptr, &Settings::sounds, 5},   {"mode", nullptr, &Settings::mode, 2},
 };
 
 void Settings::load() {

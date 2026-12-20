@@ -8,6 +8,7 @@ struct Settings {
     bool light = false, animate = true, leftToRight = false, wide = false, hinted = false;
     int view = 0, zoom = 0;     // view: big page, book, panels; zoom: big page only
     int music = 2, sounds = 3;  // 0-5
+    int mode = 0;               // 0 picks by console, 1 standard, 2 performance
     void load();
     void save() const;
 };

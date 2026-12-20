@@ -8,6 +8,14 @@ namespace plat {
 extern const char* const kMangaDir;
 extern const char* const kDataDir;
 
+struct Console {
+    const char* name;
+    bool isNew;        // faster processor, spare core
+    bool wide;         // the top screen can show 800 px; the original 2DS can't
+    bool smallMemory;  // 64 MB for the app instead of 124
+};
+const Console& console();
+
 double nowMs();
 uint64_t freeBytes();
 void keepAwake(bool on);

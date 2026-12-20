@@ -1,14 +1,19 @@
 # MangaDS
 
-A CBZ manga reader for the **New Nintendo 3DS / New 3DS XL** with custom firmware.
+A CBZ manga reader for the **Nintendo 3DS family** with custom firmware. Made for the New 3DS XL, with experimental support for older models.
 
 MangaDS reads `.cbz` files straight from the SD card, uses both screens as one tall page, and turns into a small book when you hold the console sideways.
 
-> **Early release.** It passes its tests on PC but has not been confirmed on a real console yet. Keep a backup of your books.
+> **Early release.** It runs on a New 3DS XL. Older models have not been tested on real hardware yet, so reports are welcome. Keep a backup of your books.
 
 ## Install
 
-You need a New 3DS model with custom firmware and [FBI](https://www.gamebrew.org/wiki/FBI_3DS). Older 3DS and 2DS models are not supported.
+You need a console with custom firmware and [FBI](https://www.gamebrew.org/wiki/FBI_3DS).
+
+| Console | Support |
+|---|---|
+| New 3DS, New 3DS XL, New 2DS XL | Supported; tested on a New 3DS XL |
+| 3DS, 3DS XL, 2DS | Experimental; pages load more slowly |
 
 **With a QR code:** open FBI, choose **Remote Install > Scan QR Code**, and scan this:
 
@@ -39,6 +44,19 @@ Pages can be JPEG, PNG or WebP. CBR, PDF, EPUB and DRM-protected books are not s
 | **Big page** | One page across both screens |
 | **Book** | Console held sideways, one page per screen |
 | **Panels** | One panel at a time on top, with the whole page below |
+
+## Modes
+
+MangaDS detects the console and picks a mode by itself. To change it, open **Settings > Mode** and choose Auto, Standard or Performance.
+
+| | Standard | Performance |
+|---|---|---|
+| **Picked automatically on** | New 3DS, New 3DS XL, New 2DS XL | 3DS, 3DS XL, 2DS |
+| **Page and panel animations** | Yes | No, changes are instant |
+| **Panel view detail** | 800 px wide | 640 px wide |
+| **800 px top screen** | Optional | Off |
+
+The original 2DS cannot show 800 px in either mode.
 
 ## Controls
 
@@ -80,6 +98,8 @@ Originals are kept unless you choose to replace them.
 
 ## Troubleshooting
 
+- **"Page is too big for this console":** older models have less memory. Use a version of the book with smaller pages.
+- **Slow pages on an older model:** use **Make smaller** on the book, or shrink it on a New 3DS model first.
 - **No sound:** the console needs `/3ds/dspfirm.cdc`. It can be dumped with [DSP1](https://github.com/zoogie/DSP1).
 - **A book does not open:** check that it is a real `.cbz` (ZIP) file, not a renamed `.cbr`.
 

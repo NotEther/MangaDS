@@ -1,5 +1,6 @@
 #include "cbz.h"
 #include "natsort.h"
+#include "limits.h"
 #include <algorithm>
 #include <fcntl.h>
 #include <unistd.h>
@@ -138,6 +139,8 @@ bool Cbz::read(const Entry& e, std::vector<uint8_t>& out, std::string& err, bool
     if (e.method != 0 && e.method != 8) return fail("Unsupported ZIP compression");
     if (e.size == 0 || e.size > kMaxPageBytes || e.packed > kMaxPageBytes)
         return fail("Page is empty or over 32 MB");
+    if ((uint64_t)e.size + (e.method ? e.packed : 0) > memoryLimits.file)
+        return fail("Page is too big for this console");
 
     uint8_t h[30];
     if ((uint64_t)e.offset + 30 > fileSize_ || !readAt(f_, e.offset, h, 30) ||

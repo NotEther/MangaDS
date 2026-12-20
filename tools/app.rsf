@@ -39,7 +39,7 @@ AccessControlInfo:
   CanShareDeviceMemory          : true
   RunnableOnSleep               : false
   SpecialMemoryArrange          : true
-  # New 3DS only: full memory, full speed and the spare core for background loading.
+  # Used by New models and ignored by older ones: full memory, full speed and the spare core.
   SystemModeExt                 : 124MB
   CpuSpeed                      : 804MHz
   EnableL2Cache                 : true

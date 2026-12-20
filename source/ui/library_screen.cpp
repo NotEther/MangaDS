@@ -540,12 +540,31 @@ Screen* makeSettings(App& app) {
     auto show = [&app](bool Settings::*field, const char* on, const char* off) {
         return [&app, field, on, off] { return std::string(app.settings.*field ? on : off); };
     };
-    return new Sheet(app, "Settings", "",
+    auto nextMode = [&app] {
+        app.settings.mode = (app.settings.mode + 1) % 3;
+        app.settings.save();
+    };
+    auto mode = [&app]() -> std::string {
+        const char* name = app.performance() ? "Performance" : "Standard";
+        return app.settings.mode ? name : std::string("Auto: ") + name;
+    };
+    auto wide = [&app]() -> std::string {
+        if (!plat::console().wide) return "Not on 2DS";
+        if (app.performance()) return "Standard mode only";
+        return app.settings.wide ? "800 px" : "400 px";
+    };
+    auto toggleWide = [&app] {
+        if (!plat::console().wide || app.performance()) return;
+        app.settings.wide = !app.settings.wide;
+        app.settings.save();
+    };
+    return new Sheet(app, "Settings", std::string("Console: ") + plat::console().name,
                      {{"Theme", toggle(&Settings::light), show(&Settings::light, "Light", "Dark")},
                       {"Animations", toggle(&Settings::animate), show(&Settings::animate, "On", "Off")},
                       {"Next page", toggle(&Settings::leftToRight), show(&Settings::leftToRight, "Right", "Left (manga)")},
                       {"Music", nullptr, nullptr, &app.settings.music},
                       {"Sounds", nullptr, nullptr, &app.settings.sounds},
-                      {"Top screen when reading", toggle(&Settings::wide), show(&Settings::wide, "800 px", "400 px")},
+                      {"Mode", nextMode, mode},
+                      {"Top screen", toggleWide, wide},
                       {"Quit MangaDS", [&app] { app.quit = true; }, nullptr}});
 }

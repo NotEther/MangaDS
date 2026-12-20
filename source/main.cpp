@@ -11,6 +11,9 @@
 // Image decoders need far more than the default 32 KB stack.
 extern "C" {
 u32 __stacksize__ = 256 * 1024;
+// Only the displays and sound need this kind of memory. The default would take half of what
+// older models have; now the rest goes to pages.
+u32 __ctru_linear_heap_size = 8 * 1024 * 1024;
 }
 
 // The default handler prints C++ type names, which costs about 100 KB for nothing.
@@ -31,6 +34,25 @@ const char* const kDataDir = "sdmc:/3ds/MangaDS";
 static LightLock g_lock;
 static LightEvent g_event;
 static Thread g_thread;
+
+static Console g_console = {"3DS", false, true, true};
+const Console& console() { return g_console; }
+
+static void detectConsole() {
+    static const char* const names[6] = {"3DS", "3DS XL", "New 3DS", "2DS", "New 3DS XL", "New 2DS XL"};
+    bool isNew = false;
+    APT_CheckNew3DS(&isNew);
+    g_console.isNew = isNew;
+    g_console.name = isNew ? "New 3DS" : "3DS";
+    g_console.smallMemory = osGetMemRegionSize(MEMREGION_APPLICATION) < 100 * 1024 * 1024;
+    u8 model = 0;
+    if (R_FAILED(cfguInit())) return;
+    if (R_SUCCEEDED(CFGU_GetSystemModel(&model)) && model < 6) {
+        g_console.name = names[model];
+        g_console.wide = model != CFG_MODEL_2DS;
+    }
+    cfguExit();
+}
 
 double nowMs() { return svcGetSystemTick() / CPU_TICKS_PER_MSEC; }
 
@@ -154,12 +176,11 @@ static void onSystemEvent(APT_HookType hook, void* app) {
     if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONSLEEP) ((App*)app)->suspend();
 }
 
-static void startLog() {
+static void startLog(const App& app) {
     FILE* f = fopen("sdmc:/3ds/MangaDS/timings.csv", "w");
     if (!f) return;
-    bool isNew = false;
-    APT_CheckNew3DS(&isNew);
-    fprintf(f, "# new3ds=%d app_memory_kb=%lu\n", isNew,
+    fprintf(f, "# %s, %s mode, app_memory_kb=%lu\n", plat::console().name,
+            app.performance() ? "performance" : "standard",
             (unsigned long)(osGetMemRegionSize(MEMREGION_APPLICATION) / 1024));
     fprintf(f, "book,page,kind,src_w,src_h,kb,read_ms,decode_ms,made,error\n");
     fclose(f);
@@ -182,11 +203,12 @@ int main() {
     mkdir("sdmc:/3ds", 0777);
     mkdir(plat::kDataDir, 0777);
     mkdir("sdmc:/3ds/MangaDS/covers", 0777);
-    startLog();
+    plat::detectConsole();
     hidSetRepeatParameters(18, 5);
 
     static App app;
     app.start();
+    startLog(app);
     aptHookCookie cookie;
     aptHook(&cookie, onSystemEvent, &app);
 

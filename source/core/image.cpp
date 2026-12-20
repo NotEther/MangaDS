@@ -1,4 +1,5 @@
 #include "image.h"
+#include "limits.h"
 #include <algorithm>
 #include <cmath>
 #include <csetjmp>
@@ -12,8 +13,13 @@
 
 static const int kMaxSide = 16383;
 static const size_t kMaxBitmapBytes = 24u << 20;
-static const size_t kMaxScreenBytes = 8u << 20;  // several of these are kept ready at once
 static const size_t kMaxInterlacedBytes = 32u << 20;
+
+static bool fits(const std::vector<uint8_t>& d, const Bitmap& out, uint64_t work, std::string& err) {
+    if (d.size() + (uint64_t)out.w * out.h * 3 + work <= memoryLimits.decode) return true;
+    err = "Page is too big for this console";
+    return false;
+}
 
 void targetSize(const Target& t, int srcW, int srcH, int& outW, int& outH) {
     int64_t w = srcW, h = srcH;
@@ -49,8 +55,8 @@ static bool setSize(int srcW, int srcH, Target t, Bitmap& out, ImageInfo& info,
     if (t.order == Order::Upright) out.w *= t.dense;
     if (t.order == Order::Sideways) out.h *= t.dense;
     uint64_t bytes = (uint64_t)out.w * out.h * 3;
-    if (t.order != Order::Rgb && bytes > kMaxScreenBytes) {  // very long strips: less detail
-        double k = sqrt((double)kMaxScreenBytes / bytes);
+    if (t.order != Order::Rgb && bytes > memoryLimits.screen) {  // very long strips: less detail
+        double k = sqrt((double)memoryLimits.screen / bytes);
         out.w = std::max(1, (int)(out.w * k));
         out.h = std::max(1, (int)(out.h * k));
     } else if (bytes > kMaxBitmapBytes) {
@@ -102,6 +108,14 @@ static void jpegFail(j_common_ptr c) {
 }
 static void jpegQuiet(j_common_ptr) {}
 
+// Progressive pages have to be held in memory whole before they can be shown.
+static uint64_t wholeJpeg(const jpeg_decompress_struct& c) {
+    uint64_t blocks = 0;
+    for (int i = 0; i < c.num_components; i++)
+        blocks += (uint64_t)c.comp_info[i].width_in_blocks * c.comp_info[i].height_in_blocks;
+    return blocks * DCTSIZE2 * sizeof(JCOEF);
+}
+
 static bool decodeJpeg(JpegJob& j, const std::vector<uint8_t>& d, Target target, Bitmap& out,
                        ImageInfo& info, std::string& err) {
     memset(&j.c, 0, sizeof j.c);
@@ -118,7 +132,8 @@ static bool decodeJpeg(JpegJob& j, const std::vector<uint8_t>& d, Target target,
     j.c.client_data = &j;
     jpeg_mem_src(&j.c, d.data(), d.size());
     jpeg_read_header(&j.c, TRUE);
-    if (!setSize(j.c.image_width, j.c.image_height, target, out, info, err)) {
+    if (!setSize(j.c.image_width, j.c.image_height, target, out, info, err) ||
+        !fits(d, out, jpeg_has_multiple_scans(&j.c) ? wholeJpeg(j.c) : 0, err)) {
         jpeg_destroy_decompress(&j.c);
         return false;
     }
@@ -192,6 +207,7 @@ static bool decodePng(PngJob& j, const std::vector<uint8_t>& d, Target target, B
     int ch = png_get_channels(j.png, j.info);
     size_t stride = png_get_rowbytes(j.png, j.info);
     if (ch != 1 && ch != 3) { err = "Unsupported PNG type"; return false; }
+    if (!fits(d, out, passes == 1 ? 0 : (uint64_t)stride * h, err)) return false;
 
     j.scaler.reset(new RowScaler(w, h, ch, out));
     if (passes == 1) {
@@ -221,6 +237,10 @@ static bool decodeWebp(const std::vector<uint8_t>& d, Target target, Bitmap& out
     }
     if (c.input.has_animation) { err = "Animated WebP is not supported"; return false; }
     if (!setSize(c.input.width, c.input.height, target, out, info, err)) return false;
+    // Lossless WebP is unpacked whole at 4 bytes a pixel, see-through areas at one.
+    const uint64_t pixels = (uint64_t)c.input.width * c.input.height;
+    const uint64_t whole = c.input.format == 2 ? pixels * 4 : c.input.has_alpha ? pixels : 0;
+    if (!fits(d, out, whole + (uint64_t)out.w * out.h * 3, err)) return false;
     std::vector<uint8_t> px((size_t)out.w * out.h * 3);
     c.options.use_scaling = 1;
     c.options.scaled_width = out.w;
@@ -366,6 +386,11 @@ static bool repack(JpegJob& in, JpegOut& out, const std::vector<uint8_t>& d) {
     out.c.client_data = &out;
     jpeg_mem_src(&in.c, d.data(), d.size());
     jpeg_read_header(&in.c, TRUE);
+    if (d.size() * 2 + wholeJpeg(in.c) > memoryLimits.decode) {
+        jpeg_destroy_compress(&out.c);
+        jpeg_destroy_decompress(&in.c);
+        return false;
+    }
     jvirt_barray_ptr* planes = jpeg_read_coefficients(&in.c);
     jpeg_copy_critical_parameters(&in.c, &out.c);
     if (in.c.jpeg_color_space == JCS_YCbCr && in.c.num_components == 3 &&

@@ -3,6 +3,7 @@
 // Usage: test_ui ROOT SHOTS_DIR   (ROOT holds manga/, made by make_samples.py)
 #include "../source/core/cbz.h"
 #include "../source/core/library.h"
+#include "../source/core/limits.h"
 #include "../source/ui/app.h"
 #include <chrono>
 #include <condition_variable>
@@ -26,6 +27,8 @@ static std::condition_variable g_cv;
 static bool g_signal = false;
 static std::thread g_thread;
 
+Console g_console = {"New 3DS XL", true, true, false};
+const Console& console() { return g_console; }
 double nowMs() {
     using namespace std::chrono;
     return duration<double, std::milli>(steady_clock::now().time_since_epoch()).count();
@@ -160,6 +163,7 @@ int main(int argc, char** argv) {
     g_data = plat::kDataDir;
     mkdir(g_data.c_str(), 0777);
     mkdir((g_data + "/covers").c_str(), 0777);
+    if (getenv("MDS_OLD")) plat::g_console = {"3DS XL", false, true, true};
 
     if (argc > 3) {  // only take pictures of a real library
         App app;
@@ -454,6 +458,52 @@ int main(int argc, char** argv) {
         press(kUp);
         press(kA);
         CHECK(app.quit);
+        app.stop();
+    }
+    {
+        // An older console: detected by itself, but the mode can still be chosen.
+        plat::g_console = {"2DS", false, false, true};
+        App app;
+        g_app = &app;
+        app.start();
+        app.settings.animate = app.settings.wide = true;
+        app.settings.view = app.settings.zoom = 0;
+        CHECK(app.settings.mode == 0 && app.performance() && !app.wideTop());
+        CHECK(memoryLimits.decode == kSmallMemory.decode);
+        settle();
+        press(kStart);
+        for (int i = 0; i < 5; i++) press(kDown);
+        shot("23_old_settings");
+        press(kA);
+        CHECK(app.settings.mode == 1 && !app.performance() && !app.wideTop());  // a 2DS is never wide
+        press(kA);
+        CHECK(app.settings.mode == 2 && app.performance());
+        press(kDown);
+        press(kA);
+        CHECK(app.settings.wide);  // can't be changed here
+        shot("24_old_wide");
+        press(kB);
+        std::vector<Item> items = listFolder(g_manga);
+        for (size_t i = 0; items[i].folder; i++) press(kRight);  // the first loose book
+        press(kA);
+        settle();
+        CHECK(!app.wide());
+        press(kLeft, false);  // no sliding page: the turn is finished at once
+        settle();
+        CHECK(frame() == kNothing);
+        unsigned big = look();
+        press(kY);
+        press(kY);  // panels
+        shot("25_old_panel");
+        unsigned stop = look();  // also waits until the view's name is gone
+        press(kA, false);
+        CHECK(frame() == kNothing && look() != stop);  // the camera jumps instead of gliding
+        plat::g_console = {"New 3DS XL", true, true, false};
+        press(kY);
+        CHECK(app.settings.view == 0 && look() == big);
+        app.settings.mode = 0;  // changes while a book is open
+        settle();
+        CHECK(!app.performance() && app.wide());
         app.stop();
     }
     puts(failed ? "UI TESTS FAILED" : "UI TESTS PASSED");

@@ -67,6 +67,9 @@ public:
     static Color tint(const std::string& name);  // paper colour of a folder
     // Moves v towards target; returns true while it is still moving.
     bool ease(float& v, float target, float speed = 0.3f) const;
+    // Performance mode, for older consoles: less work while reading.
+    bool performance() const { return settings.mode == 2 || (settings.mode == 0 && !plat::console().isNew); }
+    bool wideTop() const { return settings.wide && !performance() && plat::console().wide; }
 
     Settings settings;
     Progress progress;

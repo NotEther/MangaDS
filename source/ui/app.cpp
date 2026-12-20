@@ -1,4 +1,5 @@
 #include "app.h"
+#include "../core/limits.h"
 #include <algorithm>
 #include <cmath>
 
@@ -25,6 +26,7 @@ bool App::ease(float& v, float target, float speed) const {
 }
 
 void App::start() {
+    memoryLimits = plat::console().smallMemory ? kSmallMemory : kLargeMemory;
     settings.load();
     progress.load();
     worker.start();

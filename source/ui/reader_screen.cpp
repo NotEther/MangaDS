@@ -29,7 +29,7 @@ public:
     ~Reader() override {
         if (pages_) app.worker.detach();
     }
-    bool wide() const override { return app.settings.wide && pages_; }
+    bool wide() const override { return app.wideTop() && pages_; }
     void suspend() override;
     int update(const Input& in) override;
     int idle() override;
@@ -76,7 +76,7 @@ private:
     uint64_t key_;
     Pages* pages_ = nullptr;  // owned by the worker
     Shot now_, old_;          // old_ stays on screen until now_ is ready
-    bool waiting_ = false, slow_ = false, info_ = false, seenLtr_ = false, seenWide_ = false;
+    bool waiting_ = false, slow_ = false, info_ = false, seenLtr_ = false, seenWide_ = false, seenFast_ = false;
     double since_ = 0;
     int dir_ = 0, turns_ = 0;
     float slide_ = 0;
@@ -100,7 +100,8 @@ Reader::Reader(App& app, const std::string& path, uint64_t key) : Screen(app), k
     now_.view = app.settings.view;
     now_.zoom = now_.view == kBig ? app.settings.zoom : 0;
     seenLtr_ = app.settings.leftToRight;
-    seenWide_ = app.settings.wide;
+    seenWide_ = app.wideTop();
+    seenFast_ = app.performance();
     go(now_, 0);
     if (!app.settings.hinted) {
         app.settings.hinted = true;
@@ -125,10 +126,10 @@ void Reader::leave() {
 // ---- What to load
 std::vector<PageKey> Reader::keys(const Shot& s) const {
     const int z = (int)(zoomOf(s) * 80 + 0.5f);  // zoom in 1/80, so sizes are whole pixels
-    const int dense = app.settings.wide ? 2 : 1;
+    const int dense = app.wideTop() ? 2 : 1;
     if (s.view == kBig) return {{s.page, {Target::Width, 4 * z, 0, Order::Upright, dense}, 0}};
     if (s.view == kPanels)
-        return {{s.page, {Target::Width, 800, 0, Order::Upright, 1}, app.settings.leftToRight ? 'l' : 'r'}};
+        return {{s.page, {Target::Width, app.performance() ? 640 : 800, 0, Order::Upright, 1}, app.settings.leftToRight ? 'l' : 'r'}};
     std::vector<PageKey> out;
     if (spreads_.empty()) return out;
     const Spread& p = spreadOf(s);
@@ -264,7 +265,7 @@ void Reader::arrive() {
         int n = (int)stops(now_).size();
         if (now_.stop < 0 || now_.stop >= n) now_.stop = std::max(0, n - 1);
         aimCamera(true);
-    } else if (dir_ && app.settings.animate && old_.view == now_.view && zoomOf(now_) < 1.5f &&
+    } else if (dir_ && app.settings.animate && !app.performance() && old_.view == now_.view && zoomOf(now_) < 1.5f &&
                layout(old_).any) {
         slide_ = (float)dir_;
     }
@@ -379,7 +380,7 @@ void Reader::aimCamera(bool jump) {
     toY_ = std::min(std::max(y + now_.v, 0.f), (float)p->image.h);
     now_.u = toX_ - x;
     now_.v = toY_ - y;
-    if (jump) {
+    if (jump || app.performance()) {
         camX_ = toX_;
         camY_ = toY_;
         camScale_ = toScale_;
@@ -469,9 +470,10 @@ int Reader::idle() {
     if (!pages_) return kNothing;
     int dirty = kNothing;
     const bool ltr = app.settings.leftToRight;
-    if (ltr != seenLtr_ || app.settings.wide != seenWide_) {  // changed in the settings menu
+    if (ltr != seenLtr_ || app.wideTop() != seenWide_ || app.performance() != seenFast_) {  // changed in the settings menu
         seenLtr_ = ltr;
-        seenWide_ = app.settings.wide;
+        seenWide_ = app.wideTop();
+        seenFast_ = app.performance();
         stopsPage_ = -1;
         go(now_, 0);
         dirty = kBoth;
@@ -634,7 +636,7 @@ void Reader::draw(Canvas& top, Canvas& c) {
                  p->info.kind, p->info.srcW, p->info.srcH, p->kb);
         c.text(bodyFont, 10, 198, t, kWhite);
         snprintf(t, sizeof t, "Read %d ms    Decode %d ms    800px %s", p->readMs, p->decodeMs,
-                 app.settings.wide ? "on" : "off");
+                 app.wideTop() ? "on" : "off");
         c.text(bodyFont, 10, 217, t, kGray);
     }
 }

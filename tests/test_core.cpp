@@ -1,4 +1,5 @@
 // PC tests for source/core. Usage: test_core SAMPLE_DIR [PREVIEW_DIR]
+#include "../source/core/limits.h"
 #include "../source/core/cbz.h"
 #include "../source/core/image.h"
 #include "../source/core/library.h"
@@ -19,6 +20,30 @@ static int failed = 0;
 int main(int argc, char** argv) {
     if (argc < 2) return 2;
     std::string dir = argv[1], err;
+    {   // On older consoles a page that can't fit is refused with a message, the rest still work.
+        Cbz z;
+        std::string e;
+        CHECK(z.open(dir + "/sample.cbz", e));
+        memoryLimits = kSmallMemory;
+        for (size_t i = 0; i < 8; i++) {
+            std::vector<uint8_t> d;
+            Bitmap b;
+            ImageInfo info;
+            e.clear();
+            bool ok = z.readPage(i, d, e) && decodeImage(d, {Target::Width, 640, 0, Order::Upright, 1}, b, info, e);
+            CHECK(ok && b.rgb.size() <= kSmallMemory.screen);
+        }
+        memoryLimits.decode = 4u << 20;
+        std::vector<uint8_t> d, r;
+        Bitmap b;
+        ImageInfo info;
+        CHECK(z.readPage(7, d, e) && !decodeImage(d, {Target::Width, 320, 0}, b, info, e));  // progressive
+        CHECK(e == "Page is too big for this console" && !repackJpeg(d, r));
+        CHECK(z.readPage(0, d, e) && decodeImage(d, {Target::Width, 320, 0}, b, info, e));
+        memoryLimits.file = 1000;
+        CHECK(!z.readPage(0, d, e) && e == "Page is too big for this console");
+        memoryLimits = kLargeMemory;
+    }
 
     CHECK(naturalLess("Chapter 5", "Chapter 10"));
     CHECK(!naturalLess("Chapter 10", "Chapter 5"));
