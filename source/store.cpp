@@ -16,7 +16,7 @@ struct Field {
 static const Field kFields[] = {
     {"light", &Settings::light, nullptr, 1},     {"animate", &Settings::animate, nullptr, 1},
     {"ltr", &Settings::leftToRight, nullptr, 1}, {"wide", &Settings::wide, nullptr, 1},
-    {"hinted", nullptr, &Settings::hinted, 2},   {"view", nullptr, &Settings::view, 2},
+    {"hinted", nullptr, &Settings::hinted, 2},   {"view", nullptr, &Settings::view, 3},
     {"zoom", nullptr, &Settings::zoom, 2},       {"music", nullptr, &Settings::music, 5},
     {"sounds", nullptr, &Settings::sounds, 5},   {"mode", nullptr, &Settings::mode, 2},
 };

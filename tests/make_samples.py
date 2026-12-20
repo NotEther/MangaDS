@@ -61,4 +61,15 @@ for k, (path, title) in enumerate(files.items()):
         z.writestr("000.jpg", enc(cover(title[:8], k*37 % 256), "JPEG", quality=90))
         for n in (1, 2, 3): z.writestr(f"{n:03}.png", enc(page(n), "PNG"))
 (lib/"Empty").mkdir()
+
+# A long-strip book, like a webtoon chapter: tall pages of different heights.
+def strip(n, w, h):
+    im = Image.new("RGB", (w, h), "white"); d = ImageDraw.Draw(im)
+    for y in range(0, h, 150):
+        d.rectangle((40, y + 20, w - 40, y + 130), outline="black", width=5)
+        d.text((w // 2, y + 75), f"{n}.{y // 150}", fill="black", font=ImageFont.load_default(size=60), anchor="mm")
+    return im
+with zipfile.ZipFile(out/"lib"/"strip.cbz", "w") as z:
+    for n, (w, h) in enumerate([(800, 2400), (800, 3200), (800, 1600), (720, 2400), (800, 9000), (800, 2000)], 1):
+        z.writestr(f"{n:02}.jpg", enc(strip(n, w, h), "JPEG", quality=80))
 (lib/"zz broken.cbz").write_bytes(b"not a zip" * 50)

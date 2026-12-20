@@ -347,6 +347,8 @@ int main(int argc, char** argv) {
         press(kStart);  // menu: view, page number
         shot("05k_menu");
         press(kA);
+        CHECK(app.settings.view == 3);
+        press(kA);
         CHECK(app.settings.view == 0);
         press(kDown);
         g_answer = "999";
@@ -364,7 +366,7 @@ int main(int argc, char** argv) {
         press(kStart);
         CHECK(app.wide());  // the menu must not change the display mode underneath
         press(kB);
-        for (int v = 0; v < 3; v++) press(kY);
+        for (int v = 0; v < 4; v++) press(kY);
         app.settings.wide = false;
         settle();
         for (int i = 0; i < 12; i++) press(i % 3 ? kLeft : kRight, false);  // hurried turning
@@ -560,10 +562,60 @@ int main(int argc, char** argv) {
         CHECK(frame() == kNothing && look() != stop);  // the camera jumps instead of gliding
         plat::g_console = {"New 3DS XL", true, true, false};
         press(kY);
+        press(kY);
         CHECK(app.settings.view == 0 && look() == big);
         app.settings.mode = 0;  // changes while a book is open
         settle();
         CHECK(!app.performance() && app.wide());
+        press(kB);
+
+        // Scroll view on a long-strip book: it opens there by itself, without changing the setting.
+        const std::string strip = g_root + "/strip.cbz";
+        for (int mode : {0, 2}) {
+            app.settings.mode = mode;
+            app.progress.set(77, 0, 6);
+            app.push(makeReader(app, strip, 77));
+            settle();
+            CHECK(app.settings.view == 0);
+            shot(mode ? "33_old_scroll" : "30_scroll");
+            unsigned first = look();
+            stick(0, 1, 30);  // nothing above the first page
+            CHECK(look() == first);
+            stick(0, -1, 150);  // down across the join of pages 1 and 2
+            shot(mode ? "34_old_scroll_join" : "31_scroll_join");
+            CHECK(look() != first);
+            press(kB);
+            CHECK(app.progress.find(77) && app.progress.find(77)->page == 1);
+            app.push(makeReader(app, strip, 77));  // back where it was left
+            settle();
+            unsigned again = look();
+            press(kL);  // to page 1; there is nothing before it
+            press(kL);
+            CHECK(look() == first);
+            for (int i = 0; i < 8; i++) press(kR);  // the last page: stops at the bottom
+            stick(0, -1, 200);
+            unsigned end = look();
+            stick(0, -1, 30);
+            CHECK(look() == end && look() != again);
+            shot(mode ? "35_old_scroll_end" : "32_scroll_end");
+            Input in;  // a quick flick keeps sliding after the stylus is lifted
+            in.touch = true;
+            in.tx = 160;
+            for (in.ty = 40; in.ty <= 200; in.ty += 40) frame(in);
+            frame();
+            unsigned lifted = look();
+            for (int i = 0; i < 5; i++) frame();
+            CHECK(look() != lifted);
+            settle();
+            unsigned plain = topLook();
+            hold(160, 100);  // the lens works here too
+            CHECK(topLook() != plain);
+            settle();
+            for (int i = 0; i < 12; i++) press(i % 2 ? kL : kR, false);  // hurried
+            settle();
+            press(kB);
+        }
+        CHECK(app.settings.view == 0);
         app.stop();
     }
     puts(failed ? "UI TESTS FAILED" : "UI TESTS PASSED");

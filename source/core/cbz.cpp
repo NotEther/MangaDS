@@ -141,6 +141,7 @@ bool Cbz::read(const Entry& e, std::vector<uint8_t>& out, std::string& err, bool
         return fail("Page is empty or over 32 MB");
     if ((uint64_t)e.size + (e.method ? e.packed : 0) > memoryLimits.file)
         return fail("Page is too big for this console");
+    if (!roomFor((uint64_t)e.size + (e.method ? e.packed : 0))) return fail("Not enough free memory for this page");
 
     uint8_t h[30];
     if ((uint64_t)e.offset + 30 > fileSize_ || !readAt(f_, e.offset, h, 30) ||

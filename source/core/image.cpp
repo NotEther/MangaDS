@@ -16,8 +16,9 @@ static const size_t kMaxBitmapBytes = 24u << 20;
 static const size_t kMaxInterlacedBytes = 32u << 20;
 
 static bool fits(const std::vector<uint8_t>& d, const Bitmap& out, uint64_t work, std::string& err) {
-    if (d.size() + (uint64_t)out.w * out.h * 3 + work <= memoryLimits.decode) return true;
-    err = "Page is too big for this console";
+    const uint64_t need = d.size() + (uint64_t)out.w * out.h * 3 + work;
+    if (need <= memoryLimits.decode && roomFor(need)) return true;
+    err = need <= memoryLimits.decode ? "Not enough free memory for this page" : "Page is too big for this console";
     return false;
 }
 
@@ -386,7 +387,7 @@ static bool repack(JpegJob& in, JpegOut& out, const std::vector<uint8_t>& d) {
     out.c.client_data = &out;
     jpeg_mem_src(&in.c, d.data(), d.size());
     jpeg_read_header(&in.c, TRUE);
-    if (d.size() * 2 + wholeJpeg(in.c) > memoryLimits.decode) {
+    if (d.size() * 2 + wholeJpeg(in.c) > memoryLimits.decode || !roomFor(d.size() * 2 + wholeJpeg(in.c))) {
         jpeg_destroy_compress(&out.c);
         jpeg_destroy_decompress(&in.c);
         return false;

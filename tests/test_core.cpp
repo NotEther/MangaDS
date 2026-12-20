@@ -70,6 +70,13 @@ int main(int argc, char** argv) {
         memoryLimits.file = 1000;
         CHECK(!z.readPage(0, d, e) && e == "Page is too big for this console");
         memoryLimits = kLargeMemory;
+        freeMemory = [] { return (size_t)(4u << 20) + 1000; };  // the console is short of memory right now
+        CHECK(!z.readPage(0, d, e) && e == "Not enough free memory for this page");
+        freeMemory = [] { return (size_t)(8u << 20); };
+        CHECK(z.readPage(0, d, e) && !decodeImage(d, {Target::Width, 1200, 0}, b, info, e));
+        CHECK(e == "Not enough free memory for this page");
+        freeMemory = nullptr;
+        CHECK(decodeImage(d, {Target::Width, 1200, 0}, b, info, e));
     }
 
     CHECK(naturalLess("Chapter 5", "Chapter 10"));

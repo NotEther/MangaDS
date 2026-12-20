@@ -44,6 +44,9 @@ Pages can be JPEG, PNG or WebP. CBR, PDF, EPUB and DRM-protected books are not s
 | **Big page** | One page across both screens |
 | **Book** | Console held sideways, one page per screen |
 | **Panels** | One panel at a time on top, with the whole page below |
+| **Scroll** | All pages joined into one long strip, for webtoons and other long-strip comics |
+
+Books whose pages are long strips open in Scroll view by themselves.
 
 ## Bubble lens
 
@@ -71,11 +74,11 @@ The original 2DS cannot show 800 px in either mode.
 | Button | While reading |
 |---|---|
 | D-pad left / right | Turn the page, or move between panels |
-| D-pad up / down | Move the page |
-| Circle Pad, stylus drag | Move the page in any direction |
+| D-pad up / down | Move the page; in Scroll view, scroll fast |
+| Circle Pad, stylus drag | Move the page in any direction; a quick flick keeps scrolling |
 | Stylus hold | Enlarge the bubble under it |
 | A | Next page or panel |
-| L / R | Previous / next page |
+| L / R | Previous / next page; in Scroll view, the start of a page |
 | X | Change zoom |
 | Y | Switch view |
 | SELECT | Big page: centre the page horizontally. Panels: switch between the page centre and the panel. Book: shift page pairing |
@@ -86,6 +89,7 @@ In the library, **A** opens, **X** shows options, **Y** marks books, **SELECT** 
 
 ## Features
 
+- Scroll view for webtoons and other long strips
 - Bubble lens: enlarges the speech bubble under the stylus
 - Library with covers, folders and reading progress
 - Right-to-left or left-to-right reading
@@ -109,6 +113,7 @@ Originals are kept unless you choose to replace them.
 ## Troubleshooting
 
 - **"Page is too big for this console":** older models have less memory. Use a version of the book with smaller pages.
+- **"Not enough free memory for this page":** other software is using part of the console's memory, such as a plugin loader. Restart the console or turn that software off.
 - **Slow pages on an older model:** use **Make smaller** on the book, or shrink it on a New 3DS model first.
 - **No sound:** the console needs `/3ds/dspfirm.cdc`. It can be dumped with [DSP1](https://github.com/zoogie/DSP1).
 - **A book does not open:** check that it is a real `.cbz` (ZIP) file, not a renamed `.cbr`.

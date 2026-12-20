@@ -1,10 +1,13 @@
 // 3DS side of MangaDS: displays, buttons, threads and the system keyboard.
+#include "core/limits.h"
 #include "platform.h"
 #include "ui/app.h"
 #include <3ds.h>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <malloc.h>
+#include <unistd.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 
@@ -14,6 +17,40 @@ u32 __stacksize__ = 256 * 1024;
 // Only the displays and sound need this kind of memory. The default would take half of what
 // older models have; now the rest goes to pages.
 u32 __ctru_linear_heap_size = 8 * 1024 * 1024;
+
+// Replaces libctru's startup step that reserves the app's memory. That one asks for everything
+// the console reports as free and stops with an error if it gets less, which happens when other
+// software (such as a plugin loader) holds part of it. This one asks for a little less each time.
+extern u32 __ctru_heap, __ctru_heap_size, __ctru_linear_heap;
+extern char *fake_heap_start, *fake_heap_end;
+
+void __system_allocateHeaps(void) {
+    Handle limit = 0;
+    if (R_FAILED(svcGetResourceLimit(&limit, CUR_PROCESS_HANDLE))) svcBreak(USERBREAK_PANIC);
+    s64 most = 0, used = 0;
+    ResourceLimitType type = RESLIMIT_COMMIT;
+    svcGetResourceLimitLimitValues(&most, limit, &type, 1);
+    svcGetResourceLimitCurrentValues(&used, limit, &type, 1);
+    svcCloseHandle(limit);
+    const u32 free = (u32)(most - used) & ~0xFFFu, least = 24u << 20, step = 1u << 20;
+    if (free < least + __ctru_linear_heap_size) svcBreak(USERBREAK_PANIC);
+    for (u32 size = free - __ctru_linear_heap_size; size >= least; size -= step) {
+        if (R_FAILED(svcControlMemory(&__ctru_heap, OS_HEAP_AREA_BEGIN, 0, size, MEMOP_ALLOC, MEMPERM_READWRITE)))
+            continue;
+        if (R_FAILED(svcControlMemory(&__ctru_linear_heap, 0, 0, __ctru_linear_heap_size, MEMOP_ALLOC_LINEAR,
+                                      MEMPERM_READWRITE))) {
+            u32 unused;
+            svcControlMemory(&unused, OS_HEAP_AREA_BEGIN, 0, size, MEMOP_FREE, MEMPERM_DONTCARE);
+            continue;
+        }
+        __ctru_heap_size = size;
+        mappableInit(OS_MAP_AREA_BEGIN, OS_MAP_AREA_END);
+        fake_heap_start = (char*)__ctru_heap;
+        fake_heap_end = fake_heap_start + size;
+        return;
+    }
+    svcBreak(USERBREAK_PANIC);
+}
 }
 
 // The default handler prints C++ type names, which costs about 100 KB for nothing.
@@ -44,7 +81,8 @@ static void detectConsole() {
     APT_CheckNew3DS(&isNew);
     g_console.isNew = isNew;
     g_console.name = isNew ? "New 3DS" : "3DS";
-    g_console.smallMemory = osGetMemRegionSize(MEMREGION_APPLICATION) < 100 * 1024 * 1024;
+    // Also when other software left the app much less than a New model normally gives it.
+    g_console.smallMemory = osGetMemRegionSize(MEMREGION_APPLICATION) < 100 * 1024 * 1024 || __ctru_heap_size < 96u << 20;
     u8 model = 0;
     if (R_FAILED(cfguInit())) return;
     if (R_SUCCEEDED(CFGU_GetSystemModel(&model)) && model < 6) {
@@ -176,6 +214,9 @@ static void onSystemEvent(APT_HookType hook, void* app) {
     if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONSLEEP) ((App*)app)->suspend();
 }
 
+// What malloc still has, plus what it can still take from the heap.
+static size_t freeHeap() { return (size_t)mallinfo().fordblks + (size_t)(fake_heap_end - (char*)sbrk(0)); }
+
 static void startLog(const App& app) {
     FILE* f = fopen("sdmc:/3ds/MangaDS/timings.csv", "w");
     if (!f) return;
@@ -206,6 +247,7 @@ int main() {
     plat::detectConsole();
     hidSetRepeatParameters(18, 5);
 
+    freeMemory = freeHeap;
     static App app;
     app.start();
     startLog(app);
