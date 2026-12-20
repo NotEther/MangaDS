@@ -83,6 +83,44 @@ Originals are kept unless you choose to replace them.
 - **No sound:** the console needs `/3ds/dspfirm.cdc`. It can be dumped with [DSP1](https://github.com/zoogie/DSP1).
 - **A book does not open:** check that it is a real `.cbz` (ZIP) file, not a renamed `.cbr`.
 
+## Build from source
+
+You need Docker. The image contains the 3DS toolchain and libraries, so nothing else has to be installed. The first build takes longer because it downloads and prepares them.
+
+On Windows:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/build.ps1
+```
+
+On Linux or macOS:
+
+```sh
+docker build -t mangads-build tools
+docker run --rm -v "$PWD:/work" -w /work mangads-build bash -c "make -j4 && bash tools/make_cia.sh"
+```
+
+Both create `MangaDS.cia` for the HOME Menu and `MangaDS.3dsx` for the Homebrew Launcher.
+
+To run the PC tests (Python with Pillow is needed for the sample books):
+
+```sh
+python tests/make_samples.py samples
+docker run --rm -v "$PWD:/work" -w /work mangads-build bash tests/run.sh samples shots
+```
+
+| Folder | Contents |
+|---|---|
+| `source/core` | Books, images, scaling and panel detection; no 3DS code |
+| `source/ui` | Screens and drawing; no 3DS code |
+| `source` | Background loading, saved data, sound and the 3DS entry point |
+| `tests` | PC tests |
+| `tools` | Build image, packaging, and font and artwork scripts |
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). Fonts and libraries keep their own licences.
+
 ## Credits
 
 Built with devkitARM, libctru, libjpeg-turbo, libpng, zlib and libwebp. Fonts: Reggae One, PT Serif and PT Sans Narrow. Their licences are in [THIRD-PARTY.txt](THIRD-PARTY.txt).

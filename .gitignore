@@ -1,0 +1,11 @@
+build/
+__pycache__/
+*.cbz
+*.cia
+*.3dsx
+*.elf
+*.smdh
+*.map
+*.ppm
+/samples/
+/shots/
